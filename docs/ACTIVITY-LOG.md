@@ -85,3 +85,52 @@ the UI.
 `npm audit` reports 12 high-severity advisories, all transitive dev dependencies inherited from the
 `create-next-app` template (postcss, sharp, and the eslint/minimatch chain). Not introduced by this
 work; `npm audit fix --force` would downgrade Next.js, so it was left alone.
+
+## 2026-07-31 - Documentation set
+
+Wrote the doc set that specs North Star forward from demo to real store. No code changed.
+
+New: `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/SCHEMA.md`, `docs/DESIGN.md`, `docs/RULES.md`,
+`docs/CHANGELOG.md`, `docs/README.md` (index). Rewrote `AGENTS.md` as an agent router into `docs/`,
+keeping the generated `nextjs-agent-rules` block byte-identical.
+
+### Decisions
+
+**Forward spec, not as-built.** Chosen by the repo owner over documenting the demo as it stands. Each
+doc therefore carries a status banner and marks unbuilt work explicitly - a doc that reads as if the
+store already takes payments is worse than no doc.
+
+**Zero-cost stack, with the paid path costed in the same table.** Vercel Hobby, Supabase (Postgres +
+Auth + Storage), Stripe test mode, Resend, Postgres FTS. Everything in v1 is $0 fixed cost; only
+Stripe's per-transaction fee and a domain are unavoidable. The upgrade trigger is stated plainly:
+the day the store takes a real payment, Vercel Hobby's non-commercial terms stop applying - roughly
+$45/mo then, ~$110/mo with email, search and error tracking on paid tiers. Cost table in `PRD.md`
+section 7; new paid dependencies need a row in it.
+
+**Drizzle over a Supabase-native data layer.** Supabase is used for Postgres, Auth and Storage, but
+data access goes through Drizzle so the SQL stays portable - Neon or RDS later without an application
+rewrite.
+
+**Scope phased P0-P3** (core commerce, admin CMS, reviews/Q&A, search/recs) rather than one release.
+All four were requested; phasing keeps each doc executable and each phase shippable.
+
+**Fitment stays the spine.** `fitsVehicle()` becomes a SQL predicate over `part_fitment`, resolved in
+the same query as the listing via a lateral join. Two rules follow and are written as
+non-negotiable: no client ever computes fitment, and a parts response without a fitment verdict is
+incomplete.
+
+**Order lines are snapshots; stock is an append-only ledger.** Oversell is made structurally
+impossible (row lock plus a `stock_on_hand >= 0` check constraint) rather than merely unlikely, and
+`payments.raw_event_id` makes webhook handling idempotent so a replayed Stripe delivery cannot create
+a second order.
+
+**CHANGELOG vs ACTIVITY-LOG split**, stated in both files: CHANGELOG is what shipped per release in
+user terms; ACTIVITY-LOG is why. Neither repeats the other.
+
+### Corrected while writing
+
+The contrast figures first drafted for `DESIGN.md` were estimates. Recomputed from the actual tokens
+in `globals.css`: chrome/carbon 16.51, chrome-dim/carbon 7.83, amber/carbon 10.75, white on signal
+4.75. Two real limits surfaced and are now documented rather than glossed - `--steel` on `--carbon`
+is 1.48:1, so a steel hairline alone cannot be a control's only boundary, and `--signal` as text on
+carbon is 4.19:1, under AA, so signal is a background or a focus ring and never a text colour.
